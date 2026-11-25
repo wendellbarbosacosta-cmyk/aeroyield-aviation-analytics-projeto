@@ -6,6 +6,7 @@
 [![Seaborn](https://img.shields.io/badge/Seaborn-300%20DPI%20Charts-4C72B0?style=for-the-badge)](https://seaborn.pydata.org/)
 [![Plotly](https://img.shields.io/badge/Plotly-Interactive%20HTML-3F4F75?style=for-the-badge&logo=plotly)](https://plotly.com/)
 [![Pytest](https://img.shields.io/badge/Pytest-10%2F10%20Passed%20(100%25)-brightgreen?style=for-the-badge&logo=pytest)](https://docs.pytest.org/)
+[![CI Pipeline](https://github.com/wendellbarbosacosta-cmyk/aeroyield-aviation-analytics-projeto/actions/workflows/ci.yml/badge.svg)](https://github.com/wendellbarbosacosta-cmyk/aeroyield-aviation-analytics-projeto/actions)
 [![PEP 8](https://img.shields.io/badge/Code%20Style-PEP%208%20Compliant-success?style=for-the-badge)](https://www.python.org/dev/peps/pep-0008/)
 
 > **Projeto Executivo de Data Analytics** — Vertical de Mercado: **Aviação Comercial, Revenue Management & Operações de Voo (ANAC / IATA)**.
@@ -145,3 +146,9 @@ python pipeline_aviation_yield_analytics.py
 **Wendell Barbosa Costa**  
 *Tech Lead & Especialista em Análise de Dados e Engenharia de Analytics*  
 * Perfil: [@wendellbarbosacosta-cmyk](https://github.com/wendellbarbosacosta-cmyk)
+
+---
+
+## 📅 Auditoria e Certificação Técnica
+- **Data da Auditoria e Validação:** 25/11/2026
+- **Status da Validação:** 10/10 testes unitários automatizados aprovados (Pytest), pipeline analítico 100% vetorizado em Pandas/NumPy e automação CI/CD ativa via GitHub Actions.
