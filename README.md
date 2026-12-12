@@ -114,9 +114,14 @@ flowchart TD
 ## 📈 Artefatos Visuais Gerados
 
 Na pasta `relatorios_aviacao_yield/`:
-1. `01_spread_rask_cask_por_frota.png` (300 DPI): Boxplot do spread unitário por aeronave evidenciando o break-even e a margem negativa do A320ceo.
-2. `02_custo_anac400_por_hub.png` (300 DPI): Gráfico de barras ordenado do custo ANAC 400 por hub aeroportuário.
-3. `painel_aviacao_yield.html`: Dashboard interativo Plotly relacionando tempo de turnaround, OTP e perdas totais.
+
+### 1. Spread Unitário (RASK − CASK) por Família de Aeronave
+![Spread RASK CASK por Frota](./relatorios_aviacao_yield/01_spread_rask_cask_por_frota.png)
+
+### 2. Custo Anual com Resolução ANAC 400 por Hub de Origem (R$)
+![Custo ANAC 400 por Hub](./relatorios_aviacao_yield/02_custo_anac400_por_hub.png)
+
+* **`painel_aviacao_yield.html`:** [`relatorios_aviacao_yield/painel_aviacao_yield.html`](./relatorios_aviacao_yield/painel_aviacao_yield.html) — dashboard interativo Plotly relacionando tempo de turnaround, OTP D-15 e perdas financeiras totais.
 
 ---
 
@@ -150,5 +155,5 @@ python pipeline_aviation_yield_analytics.py
 ---
 
 ## 📅 Auditoria e Certificação Técnica
-- **Data da Auditoria e Validação:** 25/11/2026
-- **Status da Validação:** 10/10 testes unitários automatizados aprovados (Pytest), pipeline analítico 100% vetorizado em Pandas/NumPy e automação CI/CD ativa via GitHub Actions.
+- **Data da Auditoria e Validação:** 12/12/2026
+- **Status da Validação:** 10/10 testes unitários aprovados (Pytest), pipeline 100% vetorizado em Pandas/NumPy, gráficos 300 DPI e CI/CD ativo via GitHub Actions.

@@ -20,6 +20,8 @@ import sys
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
 import plotly.express as px
@@ -158,18 +160,7 @@ def generate_aviation_network_dataset(
     num_routes: int = 500,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Gera base sintética determinística de 500 rotas comerciais brasileiras.
-
-    Modela rotas com hubs estratégicos, famílias de aeronaves, perfis de voo,
-    métricas de assento-quilômetro (ASK), RASK, CASK, pontualidade OTP e perdas financeiras.
-
-    Args:
-        num_routes: Quantidade de rotas a serem simuladas.
-        seed: Semente do gerador pseudo-aleatório.
-
-    Returns:
-        DataFrame com 22 colunas padronizadas.
-    """
+    """Gera base sintética determinística e 100% vetorizada de rotas comerciais brasileiras."""
     rng = np.random.default_rng(seed)
     hubs: List[str] = [
         "GRU — Guarulhos (SP)",
@@ -189,142 +180,150 @@ def generate_aviation_network_dataset(
         "Troncal Nacional",
         "Lazer & Sazonal Nordeste",
     ]
-    assentos_map: Dict[str, int] = {
-        "Airbus A320neo": 174,
-        "Boeing 737 MAX 8": 186,
-        "Embraer E195-E2": 136,
-        "Airbus A320ceo (Legado)": 168,
-    }
 
-    rows: List[Dict[str, Any]] = []
-    for idx in range(1, num_routes + 1):
-        hub = str(rng.choice(hubs, p=[0.27, 0.22, 0.19, 0.17, 0.15]))
-        frota = str(rng.choice(frotas, p=[0.30, 0.26, 0.22, 0.22]))
-        perfil = str(rng.choice(perfis, p=[0.34, 0.36, 0.30]))
-        digital = bool(
-            rng.random() < (0.46 if hub in ("VCP — Viracopos (SP)", "BSB — Brasília (DF)") else 0.30)
+    hubs_arr = rng.choice(hubs, size=num_routes, p=[0.27, 0.22, 0.19, 0.17, 0.15])
+    frotas_arr = rng.choice(frotas, size=num_routes, p=[0.30, 0.26, 0.22, 0.22])
+    perfis_arr = rng.choice(perfis, size=num_routes, p=[0.34, 0.36, 0.30])
+    digital = rng.random(num_routes) < np.where(
+        np.isin(hubs_arr, ["VCP — Viracopos (SP)", "BSB — Brasília (DF)"]), 0.46, 0.30
+    )
+
+    is_ponte = perfis_arr == "Ponte Aérea Corporativa"
+    is_troncal = perfis_arr == "Troncal Nacional"
+    is_lazer = perfis_arr == "Lazer & Sazonal Nordeste"
+
+    distancia_km = np.select(
+        [is_ponte, is_troncal],
+        [rng.integers(380, 860, size=num_routes), rng.integers(920, 2070, size=num_routes)],
+        default=rng.integers(1750, 3100, size=num_routes),
+    )
+    voos_anuais = np.select(
+        [is_ponte, is_troncal],
+        [rng.integers(240, 420, size=num_routes), rng.integers(150, 320, size=num_routes)],
+        default=rng.integers(150, 320, size=num_routes),
+    )
+
+    def _sample_lf(lows: Tuple[float, float], mids: Tuple[float, float], highs: Tuple[float, float], probs: List[float]) -> np.ndarray:
+        tier = rng.choice([0, 1, 2], size=num_routes, p=probs)
+        return np.select(
+            [tier == 0, tier == 1],
+            [
+                rng.uniform(lows[0], lows[1], size=num_routes),
+                rng.uniform(mids[0], mids[1], size=num_routes),
+            ],
+            default=rng.uniform(highs[0], highs[1], size=num_routes),
         )
 
-        if perfil == "Ponte Aérea Corporativa":
-            distancia_km = int(rng.integers(380, 860))
-            voos_anuais = int(rng.integers(240, 420))
-            load_factor = float(
-                rng.choice(
-                    [rng.uniform(66.0, 73.8), rng.uniform(75.0, 84.6), rng.uniform(85.4, 93.2)],
-                    p=[0.18, 0.44, 0.38],
-                )
-            )
-        elif perfil == "Troncal Nacional":
-            distancia_km = int(rng.integers(920, 2070))
-            voos_anuais = int(rng.integers(150, 320))
-            load_factor = float(
-                rng.choice(
-                    [rng.uniform(65.0, 73.8), rng.uniform(74.8, 84.6), rng.uniform(85.1, 92.6)],
-                    p=[0.24, 0.46, 0.30],
-                )
-            )
-        else:
-            distancia_km = int(rng.integers(1750, 3100))
-            voos_anuais = int(rng.integers(150, 320))
-            load_factor = float(
-                rng.choice(
-                    [rng.uniform(63.5, 73.7), rng.uniform(74.5, 84.5), rng.uniform(85.2, 93.2)],
-                    p=[0.34, 0.38, 0.28],
-                )
-            )
+    load_factor = np.select(
+        [is_ponte, is_troncal],
+        [
+            _sample_lf((66.0, 73.8), (75.0, 84.6), (85.4, 93.2), [0.18, 0.44, 0.38]),
+            _sample_lf((65.0, 73.8), (74.8, 84.6), (85.1, 92.6), [0.24, 0.46, 0.30]),
+        ],
+        default=_sample_lf((63.5, 73.7), (74.5, 84.5), (85.2, 93.2), [0.34, 0.38, 0.28]),
+    )
 
-        turnaround = float(rng.uniform(30.0, 46.0))
-        if hub in ("GRU — Guarulhos (SP)", "CGH — Congonhas (SP)"):
-            turnaround += 7.5
-        if frota == "Airbus A320ceo (Legado)":
-            turnaround += 6.0
-        if digital:
-            turnaround -= 7.5
-        turnaround = float(np.clip(turnaround, 24.0, 62.0))
+    is_sp_hub = np.isin(hubs_arr, ["GRU — Guarulhos (SP)", "CGH — Congonhas (SP)"])
+    is_ceo = frotas_arr == "Airbus A320ceo (Legado)"
 
-        otp_d15 = 95.0 - (turnaround - 24.0) * 0.68 + float(rng.normal(0.0, 2.2))
-        if frota == "Airbus A320ceo (Legado)":
-            otp_d15 -= 3.2
-        if digital:
-            otp_d15 += 3.0
-        otp_d15 = float(np.clip(otp_d15, 62.5, 95.2))
+    turnaround = (
+        rng.uniform(30.0, 46.0, size=num_routes)
+        + np.where(is_sp_hub, 7.5, 0.0)
+        + np.where(is_ceo, 6.0, 0.0)
+        - np.where(digital, 7.5, 0.0)
+    )
+    turnaround = np.clip(turnaround, 24.0, 62.0)
 
-        rask_base = (
-            float(rng.uniform(45.5, 55.0))
-            if perfil == "Ponte Aérea Corporativa"
-            else float(rng.uniform(39.5, 47.5))
-            if perfil == "Troncal Nacional"
-            else float(rng.uniform(35.5, 43.0))
-        )
-        if load_factor < 74.0:
-            rask_base -= 4.8
-        elif load_factor >= 85.0:
-            rask_base += 3.2
-        rask = round(max(30.5, rask_base), 2)
+    otp_d15 = (
+        95.0
+        - (turnaround - 24.0) * 0.68
+        + rng.normal(0.0, 2.2, size=num_routes)
+        - np.where(is_ceo, 3.2, 0.0)
+        + np.where(digital, 3.0, 0.0)
+    )
+    otp_d15 = np.clip(otp_d15, 62.5, 95.2)
 
-        cask_base = (
-            float(rng.uniform(34.5, 39.7))
-            if frota in ("Airbus A320neo", "Boeing 737 MAX 8")
-            else float(rng.uniform(35.8, 41.3))
-            if frota == "Embraer E195-E2"
-            else float(rng.uniform(40.8, 47.6))
-        )
-        if otp_d15 < 75.0:
-            cask_base += 3.4
-        if perfil == "Ponte Aérea Corporativa":
-            cask_base += 2.2
-        cask = round(max(31.0, cask_base), 2)
-        spread = round(rask - cask, 2)
+    rask_base = np.select(
+        [is_ponte, is_troncal],
+        [rng.uniform(45.5, 55.0, size=num_routes), rng.uniform(39.5, 47.5, size=num_routes)],
+        default=rng.uniform(35.5, 43.0, size=num_routes),
+    )
+    rask_base = rask_base + np.select([load_factor < 74.0, load_factor >= 85.0], [-4.8, 3.2], default=0.0)
+    rask = np.round(np.maximum(30.5, rask_base), 2)
 
-        assentos = assentos_map[frota]
-        ask_anual = voos_anuais * assentos * distancia_km
-        passageiros = int(round(voos_anuais * assentos * (load_factor / 100.0)))
-        receita_anual = round((ask_anual * (rask / 100.0)) / 10.0, 2)
+    cask_base = np.select(
+        [np.isin(frotas_arr, ["Airbus A320neo", "Boeing 737 MAX 8"]), frotas_arr == "Embraer E195-E2"],
+        [rng.uniform(34.5, 39.7, size=num_routes), rng.uniform(35.8, 41.3, size=num_routes)],
+        default=rng.uniform(40.8, 47.6, size=num_routes),
+    )
+    cask_base = (
+        cask_base
+        + np.where(otp_d15 < 75.0, 3.4, 0.0)
+        + np.where(is_ponte, 2.2, 0.0)
+    )
+    cask = np.round(np.maximum(31.0, cask_base), 2)
+    spread = np.round(rask - cask, 2)
 
-        taxa_atraso = max(0.04, (100.0 - otp_d15) / 100.0)
-        custo_anac400 = round(passageiros * taxa_atraso * (22.5 if otp_d15 < 75.0 else 10.5), 2)
-        fator_qav = (0.048 if frota == "Airbus A320ceo (Legado)" else 0.014) + (
-            0.012 if turnaround > 42.0 else 0.004
-        )
-        custo_qav = round(receita_anual * fator_qav, 2)
-        perda_ociosidade = round(receita_anual * (max(0.0, 82.0 - load_factor) / 100.0) * 0.42, 2)
-        ancilar_pax = round(
-            (54.0 if perfil == "Lazer & Sazonal Nordeste" else 36.0)
-            + float(rng.uniform(0.0, 34.0))
-            + (4.5 if digital else 0.0),
-            2,
-        )
+    assentos = np.select(
+        [
+            frotas_arr == "Airbus A320neo",
+            frotas_arr == "Boeing 737 MAX 8",
+            frotas_arr == "Embraer E195-E2",
+        ],
+        [174, 186, 136],
+        default=168,
+    )
+    ask_anual = voos_anuais * assentos * distancia_km
+    passageiros = np.round(voos_anuais * assentos * (load_factor / 100.0)).astype(int)
+    receita_anual = np.round((ask_anual * (rask / 100.0)) / 10.0, 2)
 
-        rows.append(
-            {
-                "rota_id": f"ROT-{5000 + idx}",
-                "hub_origem": hub,
-                "familia_aeronave": frota,
-                "perfil_rota": perfil,
-                "voos_anuais": voos_anuais,
-                "distancia_km": distancia_km,
-                "load_factor_pct": round(load_factor, 1),
-                "faixa_load_factor": classify_load_factor(load_factor),
-                "otp_d15_pct": round(otp_d15, 1),
-                "faixa_otp": classify_otp_performance(otp_d15),
-                "turnaround_minutos": int(round(turnaround)),
-                "rask_centavos": rask,
-                "cask_centavos": cask,
-                "spread_rask_cask_centavos": spread,
-                "receita_ancilar_por_pax_rs": ancilar_pax,
-                "passageiros_anuais": passageiros,
-                "receita_anual_rs": receita_anual,
-                "custo_anac400_anual_rs": custo_anac400,
-                "custo_excesso_qav_anual_rs": custo_qav,
-                "perda_ociosidade_anual_rs": perda_ociosidade,
-                "impacto_financeiro_total_rs": round(
-                    custo_anac400 + custo_qav + perda_ociosidade, 2
-                ),
-                "possui_turnaround_digital": int(digital),
-            }
-        )
+    taxa_atraso = np.maximum(0.04, (100.0 - otp_d15) / 100.0)
+    custo_anac400 = np.round(
+        passageiros * taxa_atraso * np.where(otp_d15 < 75.0, 22.5, 10.5), 2
+    )
+    fator_qav = np.where(is_ceo, 0.048, 0.014) + np.where(turnaround > 42.0, 0.012, 0.004)
+    custo_qav = np.round(receita_anual * fator_qav, 2)
+    perda_ociosidade = np.round(
+        receita_anual * (np.maximum(0.0, 82.0 - load_factor) / 100.0) * 0.42, 2
+    )
+    ancilar_pax = np.round(
+        np.where(is_lazer, 54.0, 36.0)
+        + rng.uniform(0.0, 34.0, size=num_routes)
+        + np.where(digital, 4.5, 0.0),
+        2,
+    )
 
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(
+        {
+            "rota_id": np.array([f"ROT-{5000 + idx}" for idx in range(1, num_routes + 1)]),
+            "hub_origem": hubs_arr,
+            "familia_aeronave": frotas_arr,
+            "perfil_rota": perfis_arr,
+            "voos_anuais": voos_anuais,
+            "distancia_km": distancia_km,
+            "load_factor_pct": np.round(load_factor, 1),
+            "faixa_load_factor": "",
+            "otp_d15_pct": np.round(otp_d15, 1),
+            "faixa_otp": "",
+            "turnaround_minutos": np.round(turnaround).astype(int),
+            "rask_centavos": rask,
+            "cask_centavos": cask,
+            "spread_rask_cask_centavos": spread,
+            "receita_ancilar_por_pax_rs": ancilar_pax,
+            "passageiros_anuais": passageiros,
+            "receita_anual_rs": receita_anual,
+            "custo_anac400_anual_rs": custo_anac400,
+            "custo_excesso_qav_anual_rs": custo_qav,
+            "perda_ociosidade_anual_rs": perda_ociosidade,
+            "impacto_financeiro_total_rs": np.round(
+                custo_anac400 + custo_qav + perda_ociosidade, 2
+            ),
+            "possui_turnaround_digital": digital.astype(int),
+        }
+    )
+    df["faixa_load_factor"] = classify_load_factor_vectorized(df["load_factor_pct"])
+    df["faixa_otp"] = classify_otp_performance_vectorized(df["otp_d15_pct"])
+    return df
 
 
 def load_or_generate_dataset(
@@ -342,7 +341,12 @@ def load_or_generate_dataset(
     Returns:
         DataFrame com colunas e classificações vetorizadas validadas.
     """
-    target_path = csv_path or Path("dataset_aviacao_yield_rotas.csv")
+    default_local = Path(__file__).resolve().parent / "dataset_aviacao_yield_rotas.csv"
+    target_path = csv_path or (
+        Path("dataset_aviacao_yield_rotas.csv")
+        if Path("dataset_aviacao_yield_rotas.csv").exists()
+        else default_local
+    )
     if target_path.exists():
         df = pd.read_csv(target_path)
     else:
