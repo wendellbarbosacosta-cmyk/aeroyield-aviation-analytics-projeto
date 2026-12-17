@@ -146,12 +146,11 @@ python pipeline_aviation_yield_analytics.py
 
 ---
 
-## 👤 Autor
+## Autor
 
 **Wendell Barbosa Costa**  
-*Tech Lead & Especialista em Análise de Dados e Engenharia de Analytics*  
-* Perfil: [@wendellbarbosacosta-cmyk](https://github.com/wendellbarbosacosta-cmyk)
-
+Data Analyst  
+GitHub: [@wendellbarbosacosta-cmyk](https://github.com/wendellbarbosacosta-cmyk)
 ---
 
 ## 📅 Auditoria e Certificação Técnica
